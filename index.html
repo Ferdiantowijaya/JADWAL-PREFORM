@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Jadwal Kerja - Divisi Preform</title>
+    <!-- Library untuk mengubah tabel menjadi gambar PNG -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: Arial, Helvetica, sans-serif;
+        }
+        body {
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 15px;
+            color: #111;
+        }
+        .toolbar {
+            max-width: 1000px;
+            margin: 0 auto 15px auto;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            background: #fff;
+            padding: 12px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            align-items: center;
+            justify-content: space-between;
+        }
+        .btn-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        button {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: opacity 0.2s;
+        }
+        button:hover { opacity: 0.9; }
+        .btn-wa { background-color: #25D366; color: white; }
+        .btn-img { background-color: #0066cc; color: white; }
+        .btn-save { background-color: #2c3e50; color: white; }
+        .btn-reset { background-color: #e74c3c; color: white; }
+
+        .hint {
+            font-size: 12px;
+            color: #555;
+        }
+
+        /* Container yang akan di-capture menjadi gambar */
+        .schedule-wrapper {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: #ffffff;
+            padding: 15px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            overflow-x: auto;
+        }
+
+        #capture-area {
+            min-width: 850px;
+            background: #fff;
+            padding: 5px;
+        }
+
+        /* Header Hitam */
+        .header-banner {
+            background-color: #1c222d;
+            color: #ffffff;
+            padding: 12px 15px;
+            margin-bottom: 10px;
+        }
+        .header-banner h1 {
+            margin: 0;
+            font-size: 20px;
+            letter-spacing: 0.5px;
+        }
+        .header-banner .date-text {
+            margin-top: 4px;
+            font-size: 14px;
+            color: #d1d5db;
+        }
+
+        /* Styling Tabel */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+            font-size: 13px;
+        }
+        th, td {
+            border: 1px solid #444;
+            padding: 6px 8px;
+            text-align: center;
+            vertical-align: middle;
+        }
+        th {
+            background-color: #0b1938;
+            color: #ffffff;
+            font-weight: bold;
+            padding: 8px;
+        }
+
+        /* Warna-warna Shift sesuai gambar */
+        .bg-mesin { background-color: #ffffff; font-weight: bold; }
+        .bg-shift1 { background-color: #9bc2e6; } /* Biru Muda */
+        .bg-shift2 { background-color: #cc99ff; } /* Ungu Muda */
+        .bg-shift3 { background-color: #c6efce; } /* Hijau Muda */
+        .bg-perbantuan { background-color: #ffff00; font-weight: bold; } /* Kuning */
+        .bg-off { background-color: #808080; color: #000; font-weight: bold; } /* Abu-abu */
+        .bg-off-name { background-color: #a6a6a6; font-weight: bold; }
+
+        /* Efek saat sel diedit */
+        [contenteditable="true"]:focus {
+            outline: 2px solid #25D366;
+            background-color: #fffde7 !important;
+            color: #000 !important;
+        }
+
+        /* Catatan SOP */
+        .sop-box {
+            margin-top: 12px;
+            font-size: 12.5px;
+            line-height: 1.6;
+            font-weight: bold;
+            color: #111;
+        }
+        .sop-box div {
+            margin-bottom: 3px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="toolbar">
+        <div class="hint">💡 <b>Tips:</b> Klik teks/kotak mana saja di bawah untuk mengedit jadwal.</div>
+        <div class="btn-group">
+            <button class="btn-wa" onclick="kirimWA()">📲 Kirim Teks ke WA</button>
+            <button class="btn-img" onclick="downloadGambar()">🖼️ Download Gambar (PNG)</button>
+            <button class="btn-save" onclick="simpanData()">💾 Simpan</button>
+            <button class="btn-reset" onclick="resetData()">🔄 Reset Default</button>
+        </div>
+    </div>
+
+    <div class="schedule-wrapper">
+        <div id="capture-area">
+            <!-- Header -->
+            <div class="header-banner">
+                <h1 contenteditable="true" id="judul-jadwal">JADWAL KERJA – DIVISI PREFORM</h1>
+                <div class="date-text" contenteditable="true" id="tanggal-jadwal">Minggu / 13 Desember 2026</div>
+            </div>
+
+            <!-- Tabel 1: Mesin Utama -->
+            <table id="tabel-utama">
+                <thead>
+                    <tr>
+                        <th style="width: 18%;">Mesin</th>
+                        <th style="width: 8%;">Shift</th>
+                        <th style="width: 15%;">Operator</th>
+                        <th style="width: 13%;">Jam Operator</th>
+                        <th style="width: 24%;">Asisten</th>
+                        <th style="width: 12%;">Jam Asisten</th>
+                        <th style="width: 10%;">Keterangan</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- KM & UNIQUE -->
+                    <tr>
+                        <td rowspan="3" class="bg-mesin" contenteditable="true">KM & UNIQUE</td>
+                        <td class="bg-shift1">Shift 1</td>
+                        <td class="bg-shift1" contenteditable="true">Agus</td>
+                        <td class="bg-shift1" contenteditable="true">07.00-19.00</td>
+                        <td class="bg-shift1" contenteditable="true">Huda, Maskur</td>
+                        <td class="bg-shift1" contenteditable="true">07.00 - 19.00</td>
+                        <td class="bg-shift1" contenteditable="true"></td>
+                    </tr>
+                    <tr>
+                        <td class="bg-shift2">Shift 2</td>
+                        <td class="bg-shift2" contenteditable="true"></td>
+                        <td class="bg-shift2" contenteditable="true"></td>
+                        <td class="bg-shift2" contenteditable="true"></td>
+                        <td class="bg-shift2" contenteditable="true"></td>
+                        <td class="bg-shift2" contenteditable="true"></td>
+                    </tr>
+                    <tr>
+                        <td class="bg-shift3">Shift 3</td>
+                        <td class="bg-shift3" contenteditable="true">Yusuf</td>
+                        <td class="bg-shift3" contenteditable="true">19.00-07.00</td>
+                        <td class="bg-shift3" contenteditable="true">Sutris, Budi, Hartono, Hasan</td>
+                        <td class="bg-shift3" contenteditable="true">19.00 - 07.00</td>
+                        <td class="bg-shift3" contenteditable="true"></td>
+                    </tr>
+
+                    <!-- BORCHE & HWAMDA -->
+                    <tr>
+                        <td rowspan="3" class="bg-mesin" contenteditable="true">BORCHE & HWAMDA</td>
+                        <td class="bg-shift1">Shift 1</td>
+                        <td class="bg-shift1" contenteditable="true">Bambang</td>
+                        <td class="bg-shift1" contenteditable="true">07.00-19.00</td>
+                        <td class="bg-shift1" contenteditable="true">Hendrik, Yuda, Alfin</td>
+                        <td class="bg-shift1" contenteditable="true">07.00 - 19.00</td>
+                        <td class="bg-shift1" contenteditable="true"></td>
+                    </tr>
+                    <tr>
+                        <td class="bg-shift2">Shift 2</td>
+                        <td class="bg-shift2" contenteditable="true"></td>
+                        <td class="bg-shift2" contenteditable="true"></td>
+                        <td class="bg-shift2" contenteditable="true"></td>
+                        <td class="bg-shift2" contenteditable="true"></td>
+                        <td class="bg-shift2" contenteditable="true"></td>
+                    </tr>
+                    <tr>
+                        <td class="bg-shift3">Shift 3</td>
+                        <td class="bg-shift3" contenteditable="true">Fany</td>
+                        <td class="bg-shift3" contenteditable="true">19.00-07.00</td>
+                        <td class="bg-shift3" contenteditable="true">Jefri, Havizh, Soleh</td>
+                        <td class="bg-shift3" contenteditable="true">19.00 - 07.00</td>
+                        <td class="bg-shift3" contenteditable="true"></td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <!-- Tabel 2: Support & Off -->
+            <table id="tabel-support" style="width: 78%;">
+                <thead>
+                    <tr>
+                        <th style="width: 23%;">Mesin</th>
+                        <th style="width: 10%;">Shift</th>
+                        <th style="width: 19%;">Operator</th>
+                        <th style="width: 17%;">Jam Operator</th>
+                        <th style="width: 31%;">Keterangan</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- MIXING -->
+                    <tr>
+                        <td rowspan="3" class="bg-mesin" contenteditable="true">MIXING</td>
+                        <td class="bg-shift1">Shift 1</td>
+                        <td class="bg-shift1" contenteditable="true"></td>
+                        <td class="bg-shift1" contenteditable="true"></td>
+                        <td class="bg-shift1" contenteditable="true"></td>
+                    </tr>
+                    <tr>
+                        <td class="bg-shift2">Shift 2</td>
+                        <td class="bg-shift2" contenteditable="true"></td>
+                        <td class="bg-shift2" contenteditable="true"></td>
+                        <td class="bg-shift2" contenteditable="true"></td>
+                    </tr>
+                    <tr>
+                        <td class="bg-shift3">Shift 3</td>
+                        <td class="bg-shift3" contenteditable="true"></td>
+                        <td class="bg-shift3" contenteditable="true"></td>
+                        <td class="bg-shift3" contenteditable="true"></td>
+                    </tr>
+
+                    <!-- CRUSHER -->
+                    <tr>
+                        <td rowspan="3" class="bg-mesin" contenteditable="true">CRUSHER</td>
+                        <td class="bg-shift1">Shift 1</td>
+                        <td class="bg-shift1" contenteditable="true"></td>
+                        <td class="bg-shift1" contenteditable="true"></td>
+                        <td class="bg-shift1" contenteditable="true"></td>
+                    </tr>
+                    <tr>
+                        <td class="bg-shift2">Shift 2</td>
+                        <td class="bg-shift2" contenteditable="true"></td>
+                        <td class="bg-shift2" contenteditable="true"></td>
+                        <td class="bg-shift2" contenteditable="true"></td>
+                    </tr>
+                    <tr>
+                        <td class="bg-shift3">Shift 3</td>
+                        <td class="bg-shift3" contenteditable="true"></td>
+                        <td class="bg-shift3" contenteditable="true"></td>
+                        <td class="bg-shift3" contenteditable="true"></td>
+                    </tr>
+
+                    <!-- SORTIR -->
+                    <tr>
+                        <td rowspan="3" class="bg-mesin" contenteditable="true">SORTIR</td>
+                        <td class="bg-shift1">Shift 1</td>
+                        <td class="bg-shift1" contenteditable="true"></td>
+                        <td class="bg-shift1" contenteditable="true"></td>
+                        <td class="bg-shift1" contenteditable="true"></td>
+                    </tr>
+                    <tr>
+                        <td class="bg-shift2">Shift 2</td>
+                        <td class="bg-shift2" contenteditable="true"></td>
+                        <td class="bg-shift2" contenteditable="true"></td>
+                        <td class="bg-shift2" contenteditable="true"></td>
+                    </tr>
+                    <tr>
+                        <td class="bg-shift3">Shift 3</td>
+                        <td class="bg-shift3" contenteditable="true"></td>
+                        <td class="bg-shift3" contenteditable="true"></td>
+                        <td class="bg-shift3" contenteditable="true"></td>
+                    </tr>
+
+                    <!-- PERBANTUAN -->
+                    <tr>
+                        <td class="bg-perbantuan" contenteditable="true">PERBANTUAN</td>
+                        <td class="bg-perbantuan">Shift 1</td>
+                        <td class="bg-perbantuan" contenteditable="true"></td>
+                        <td class="bg-perbantuan" contenteditable="true"></td>
+                        <td class="bg-perbantuan" contenteditable="true"></td>
+                    </tr>
+
+                    <!-- OFF / IZIN -->
+                    <tr>
+                        <td colspan="2" class="bg-off" contenteditable="true">OFF / IZIN</td>
+                        <td class="bg-off-name" contenteditable="true" id="nama-off">Ibnu</td>
+                        <td style="border: none;"></td>
+                        <td style="border: none;"></td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <!-- Catatan SOP -->
+            <div class="sop-box" contenteditable="true" id="catatan-sop">
+                <div>&gt; Harap bekerja sesuai SOP.</div>
+                <div>&gt; Untuk Produksi Steril harap pakai atribut "Baju clean room , sepatu , Masker, Sarung Tangan, Harnet"</div>
+                <div>&gt; Visual didalam wajib cek produk.</div>
+                <div>&gt; Pergunakan HP hanya untuk urusan kerja. Apabila ditemui main HP diluar urusan kerja. Akan ada tindakan tegas berujung dikeluarkan.</div>
+                <div>&gt; Jaga kebersihan area kerja masing-masing</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const defaultHTML = document.getElementById('capture-area').innerHTML;
+
+        // Muat data tersimpan saat halaman dibuka
+        window.onload = function() {
+            const saved = localStorage.getItem('jadwal_preform_data');
+            if (saved) {
+                document.getElementById('capture-area').innerHTML = saved;
+            }
+        };
+
+        // Simpan otomatis setiap kali selesai mengetik
+        document.getElementById('capture-area').addEventListener('input', function() {
+            localStorage.setItem('jadwal_preform_data', this.innerHTML);
+        });
+
+        function simpanData() {
+            localStorage.setItem('jadwal_preform_data', document.getElementById('capture-area').innerHTML);
+            alert('✅ Jadwal berhasil disimpan di perangkat!');
+        }
+
+        function resetData() {
+            if (confirm('Yakin ingin mengembalikan jadwal ke data awal?')) {
+                localStorage.removeItem('jadwal_preform_data');
+                document.getElementById('capture-area').innerHTML = defaultHTML;
+            }
+        }
+
+        // Fungsi Download Gambar PNG (untuk dikirim sebagai foto ke WA)
+        function downloadGambar() {
+            const area = document.getElementById('capture-area');
+            const tanggal = document.getElementById('tanggal-jadwal').innerText.replace(/[^a-zA-Z0-9]/g, '_');
+            
+            html2canvas(area, { scale: 2 }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = `Jadwal_Preform_${tanggal}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            });
+        }
+
+        // Fungsi Format & Kirim Teks langsung ke WhatsApp
+        function kirimWA() {
+            const judul = document.getElementById('judul-jadwal').innerText.trim();
+            const tanggal = document.getElementById('tanggal-jadwal').innerText.trim();
+            
+            let pesan = `*${judul}*\n_${tanggal}_\n\n`;
+
+            // Ambil data Tabel 1
+            const rows1 = document.querySelectorAll('#tabel-utama tbody tr');
+            let currentMesin1 = '';
+            rows1.forEach(row => {
+                const cells = row.querySelectorAll('td');
+                let idx = 0;
+                if (cells.length === 7) {
+                    currentMesin1 = cells[0].innerText.trim();
+                    pesan += `🔹 *${currentMesin1}*\n`;
+                    idx = 1;
+                }
+                const shift = cells[idx].innerText.trim();
+                const op = cells[idx+1].innerText.trim();
+                const jamOp = cells[idx+2].innerText.trim();
+                const asis = cells[idx+3].innerText.trim();
+                const jamAsis = cells[idx+4].innerText.trim();
+                const ket = cells[idx+5].innerText.trim();
+
+                if (op || asis || ket) {
+                    pesan += `• *${shift}*\n`;
+                    if (op) pesan += `  - Op: ${op} (${jamOp})\n`;
+                    if (asis) pesan += `  - Asis: ${asis} (${jamAsis})\n`;
+                    if (ket) pesan += `  - Ket: ${ket}\n`;
+                }
+            });
+
+            pesan += `\n`;
+
+            // Ambil data Tabel 2
+            const rows2 = document.querySelectorAll('#tabel-support tbody tr');
+            let currentMesin2 = '';
+            rows2.forEach(row => {
+                const cells = row.querySelectorAll('td');
+                if (cells[0].innerText.includes('OFF')) {
+                    const offName = cells[1].innerText.trim();
+                    if (offName) pesan += `⛔ *OFF / IZIN:* ${offName}\n`;
+                    return;
+                }
+
+                let idx = 0;
+                if (cells.length === 5) {
+                    currentMesin2 = cells[0].innerText.trim();
+                    idx = 1;
+                }
+                const shift = cells[idx].innerText.trim();
+                const op = cells[idx+1].innerText.trim();
+                const jamOp = cells[idx+2].innerText.trim();
+                const ket = cells[idx+3].innerText.trim();
+
+                if (op || ket) {
+                    pesan += `🔸 *${currentMesin2} (${shift}):* ${op} ${jamOp ? '('+jamOp+')' : ''} ${ket ? '- '+ket : ''}\n`;
+                }
+            });
+
+            // Tambahkan catatan SOP
+            const sop = document.getElementById('catatan-sop').innerText.trim();
+            pesan += `\n*Catatan:*\n${sop}`;
+
+            // Buka WhatsApp
+            const urlWA = `https://api.whatsapp.com/send?text=${encodeURIComponent(pesan)}`;
+            window.open(urlWA, '_blank');
+        }
+    </script>
+</body>
+</html>
